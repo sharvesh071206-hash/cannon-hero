@@ -32,6 +32,35 @@ const LEVELS = [
       "Knock down all the dummies, then reach the EXIT!",
     ],
   },
+  {
+    name: "Level 2: Bridge and Gate",
+    shells: 30,
+    terrain: [
+      { x: 0, y: GROUND_Y, w: 380, h: 100, type: "ground" },
+      { x: 620, y: GROUND_Y, w: 340, h: 100, type: "ground" },
+      { x: 180, y: GROUND_Y - 50, w: 40, h: 50, type: "crate" },
+    ],
+    targets: [
+      { x: 300, y: GROUND_Y - 50 },
+      { x: 820, y: GROUND_Y - 50 },
+    ],
+    // Each switch works the gate with the same id.
+    switches: [
+      { id: "bridge", x: 470, y: 270 },
+      { id: "door", x: 650, y: 230 },
+    ],
+    // A bridge appears when its switch is on. A door disappears.
+    gates: [
+      { id: "bridge", type: "bridge", x: 380, y: GROUND_Y, w: 240, h: 18 },
+      { id: "door", type: "door", x: 740, y: GROUND_Y - 220, w: 22, h: 220 },
+    ],
+    exit: { x: 900, y: GROUND_Y - 80, w: 40, h: 80 },
+    hints: [
+      "The gap is too wide to jump and a door blocks the way.",
+      "Shoot the switches to raise the BRIDGE and open the DOOR.",
+      "Hit both dummies, then reach the EXIT!",
+    ],
+  },
 ];
 
 // The objects of the level being played. loadLevel() fills them in.
@@ -39,8 +68,15 @@ let level = null;
 let terrain = [];
 let targets = [];
 let switches = [];
+let gates = [];
+let levelIndex = 0;
 let shells = 0;
 let levelComplete = false;
+
+function gateIsSolid({ id, type }) {
+  const on = switches.some((item) => item.id === id && item.on);
+  return type === "bridge" ? on : !on;
+}
 
 function targetsHit() {
   return targets.filter((target) => target.hit).length;
@@ -57,7 +93,12 @@ function checkObjective() {
 
 // Everything that currently blocks the hero and the cannonballs.
 function solids() {
-  return [...terrain, ...targets.filter((target) => !target.hit), ...switches];
+  return [
+    ...terrain,
+    ...targets.filter((target) => !target.hit),
+    ...switches,
+    ...gates.filter(gateIsSolid),
+  ];
 }
 
 const MOVE_SPEED = 220;
@@ -73,6 +114,11 @@ const keys = new Set();
 const GAME_KEYS = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space", "KeyF"];
 
 window.addEventListener("keydown", (event) => {
+  // Enter moves on after a level is completed.
+  if (event.code === "Enter" && levelComplete && levelIndex + 1 < LEVELS.length) {
+    loadLevel(levelIndex + 1);
+    return;
+  }
   if (!GAME_KEYS.includes(event.code)) return;
   event.preventDefault();
   keys.add(event.code);
@@ -220,10 +266,12 @@ function resetHero() {
 
 // Copies the level data so replaying a level starts fresh.
 function loadLevel(index) {
+  levelIndex = index;
   level = LEVELS[index];
   terrain = level.terrain.map((block) => ({ ...block }));
   targets = level.targets.map((target) => ({ w: 26, h: 50, ...target, hit: false }));
   switches = level.switches.map((item) => ({ w: 24, h: 30, ...item, on: false }));
+  gates = level.gates || [];
   shells = level.shells;
   levelComplete = false;
   cannonballs.length = 0;
@@ -353,7 +401,35 @@ function drawTarget({ x, y, w, h, hit }) {
   }
 }
 
-function drawSwitch({ x, y, w, h, on }) {
+function drawGate(gate) {
+  const { x, y, w, h, type } = gate;
+  if (!gateIsSolid(gate)) {
+    // Dashed outline shows where the bridge will be, or where the door was.
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = type === "bridge" ? "#c58a45" : "#7a4f8f";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+  if (type === "bridge") {
+    for (let plank = x + 30; plank < x + w; plank += 30) ctx.fillRect(plank, y, 3, h);
+  } else {
+    for (let bar = y + 20; bar < y + h; bar += 30) ctx.fillRect(x, bar, w, 5);
+  }
+}
+
+function drawSwitch({ x, y, w, h, on, id }) {
+  if (id) {
+    ctx.textAlign = "center";
+    ctx.font = "bold 13px 'Trebuchet MS', sans-serif";
+    ctx.fillStyle = "#23314f";
+    ctx.fillText(id.toUpperCase(), x + w / 2, y + h + 15);
+  }
   ctx.fillStyle = "#4a4f60";
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = on ? "#3ecf5a" : "#d9483b";
@@ -490,7 +566,7 @@ function drawImpacts() {
 // Level name, shell count and the short control hints.
 function drawLevelInfo() {
   ctx.fillStyle = "rgba(35, 49, 79, 0.75)";
-  ctx.fillRect(WIDTH / 2 - 200, 82, 400, 100);
+  ctx.fillRect(WIDTH / 2 - 230, 82, 460, 100);
   ctx.textAlign = "center";
   ctx.fillStyle = "#ffffff";
   ctx.font = "16px 'Trebuchet MS', sans-serif";
@@ -513,7 +589,11 @@ function drawLevelComplete() {
   ctx.textAlign = "center";
   ctx.font = "bold 36px 'Trebuchet MS', sans-serif";
   ctx.fillStyle = "#ffd23f";
-  ctx.fillText("LEVEL COMPLETE!", WIDTH / 2, 278);
+  ctx.fillText("LEVEL COMPLETE!", WIDTH / 2, 270);
+  ctx.font = "18px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#ffffff";
+  const next = levelIndex + 1 < LEVELS.length;
+  ctx.fillText(next ? "Press Enter for the next level" : "You finished every level!", WIDTH / 2, 298);
 }
 
 function drawCrosshair() {
@@ -551,6 +631,7 @@ function render() {
   drawHill(180, 150, "#8fcf86");
   drawHill(720, 210, "#7cc276");
   drawTerrain();
+  gates.forEach(drawGate);
   targets.forEach(drawTarget);
   switches.forEach(drawSwitch);
   drawExit(level.exit);
