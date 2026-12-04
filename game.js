@@ -5,7 +5,19 @@ const ctx = canvas.getContext("2d");
 
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
-const GROUND_Y = HEIGHT - 80;
+const GROUND_Y = HEIGHT - 100;
+
+// Solid pieces of the arena. The spaces between ground blocks are gaps.
+const terrain = [
+  { x: 0, y: GROUND_Y, w: 270, h: 100, type: "ground" },
+  { x: 350, y: GROUND_Y, w: 250, h: 100, type: "ground" },
+  { x: 690, y: GROUND_Y, w: 270, h: 100, type: "ground" },
+  { x: 450, y: GROUND_Y - 50, w: 50, h: 50, type: "crate" },
+  { x: 730, y: GROUND_Y - 110, w: 140, h: 24, type: "ledge" },
+];
+
+// x and y mark the top-left corner of the hero's body box.
+const hero = { x: 90, y: GROUND_Y - 64, w: 32, h: 64 };
 
 const clouds = [
   { x: 120, y: 90, size: 1.0, speed: 12 },
@@ -46,22 +58,91 @@ function drawHill(centerX, radius, color) {
   ctx.fill();
 }
 
-function drawGround() {
-  ctx.fillStyle = "#8a5a36";
+function drawBlock({ x, y, w, h, type }) {
+  if (type === "crate") {
+    ctx.fillStyle = "#c58a45";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#7a4f22";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + 4);
+    ctx.lineTo(x + w - 4, y + h - 4);
+    ctx.stroke();
+    return;
+  }
+
+  ctx.fillStyle = type === "ledge" ? "#8d93a3" : "#8a5a36";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = type === "ledge" ? "#b9bfcd" : "#58b04a";
+  ctx.fillRect(x, y, w, type === "ledge" ? 6 : 16);
+}
+
+function drawTerrain() {
+  // Dark pit behind the ground blocks so the gaps are easy to see.
+  ctx.fillStyle = "#2b2233";
   ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
-  ctx.fillStyle = "#58b04a";
-  ctx.fillRect(0, GROUND_Y, WIDTH, 16);
+  terrain.forEach(drawBlock);
+}
+
+function drawHero({ x, y }) {
+  // Legs and boots
+  ctx.fillStyle = "#2f3b63";
+  ctx.fillRect(x + 6, y + 44, 8, 16);
+  ctx.fillRect(x + 18, y + 44, 8, 16);
+  ctx.fillStyle = "#3a2a20";
+  ctx.fillRect(x + 4, y + 58, 12, 6);
+  ctx.fillRect(x + 18, y + 58, 12, 6);
+
+  // Body and belt
+  ctx.fillStyle = "#d9483b";
+  ctx.fillRect(x + 4, y + 22, 24, 24);
+  ctx.fillStyle = "#3a2a20";
+  ctx.fillRect(x + 4, y + 40, 24, 5);
+
+  // Head, helmet and eye
+  ctx.fillStyle = "#f2c29b";
+  ctx.beginPath();
+  ctx.arc(x + 16, y + 13, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3f6fb5";
+  ctx.beginPath();
+  ctx.arc(x + 16, y + 11, 12, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = "#23314f";
+  ctx.fillRect(x + 20, y + 13, 3, 4);
+
+  drawCannon(x, y);
+}
+
+// Portable cannon held against the hero's body, facing right.
+function drawCannon(x, y) {
+  ctx.fillStyle = "#3b4050";
+  ctx.fillRect(x + 10, y + 26, 36, 14);
+  ctx.fillStyle = "#23262f";
+  ctx.fillRect(x + 44, y + 24, 8, 18);
+  ctx.beginPath();
+  ctx.arc(x + 10, y + 33, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffd23f";
+  ctx.fillRect(x + 30, y + 26, 4, 14);
+
+  // Hand gripping the barrel
+  ctx.fillStyle = "#f2c29b";
+  ctx.beginPath();
+  ctx.arc(x + 24, y + 40, 5, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawTitle() {
   ctx.textAlign = "center";
-  ctx.font = "bold 64px 'Trebuchet MS', sans-serif";
-  ctx.lineWidth = 8;
+  ctx.font = "bold 42px 'Trebuchet MS', sans-serif";
+  ctx.lineWidth = 7;
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#23314f";
-  ctx.strokeText("CANNON HERO", WIDTH / 2, 230);
+  ctx.strokeText("CANNON HERO", WIDTH / 2, 60);
   ctx.fillStyle = "#ffd23f";
-  ctx.fillText("CANNON HERO", WIDTH / 2, 230);
+  ctx.fillText("CANNON HERO", WIDTH / 2, 60);
 }
 
 function render() {
@@ -69,7 +150,8 @@ function render() {
   clouds.forEach(drawCloud);
   drawHill(180, 150, "#8fcf86");
   drawHill(720, 210, "#7cc276");
-  drawGround();
+  drawTerrain();
+  drawHero(hero);
   drawTitle();
 }
 

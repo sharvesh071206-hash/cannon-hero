@@ -9,3 +9,4 @@ Open `index.html` in a web browser.
 ## Progress
 
 - Phase 1: Single-screen HTML5 Canvas game screen with game loop and background.
+- Phase 2: Hero with a portable cannon in a side-view terrain arena.
