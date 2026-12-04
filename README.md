@@ -13,3 +13,4 @@ Open `index.html` in a web browser.
 - Phase 3: Move with A/D or the arrow keys and jump with Space.
 - Phase 4: Aim the cannon with the mouse, with a direction guide and crosshair.
 - Phase 5: Fire cannonballs with a left click or the F key, with impact effects.
+- Phase 6: Solid collisions for the hero, terrain, cannonballs, targets and switches.

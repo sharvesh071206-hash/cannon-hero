@@ -16,6 +16,21 @@ const terrain = [
   { x: 730, y: GROUND_Y - 110, w: 140, h: 24, type: "ledge" },
 ];
 
+// Target dummies stay solid until a cannonball knocks them down.
+const targets = [
+  { x: 560, y: GROUND_Y - 50, w: 26, h: 50, hit: false },
+  { x: 787, y: GROUND_Y - 160, w: 26, h: 50, hit: false },
+  { x: 820, y: GROUND_Y - 50, w: 26, h: 50, hit: false },
+];
+
+// Switches stay solid and turn on when a cannonball hits them.
+const switches = [{ x: 915, y: GROUND_Y - 30, w: 24, h: 30, on: false }];
+
+// Everything that currently blocks the hero and the cannonballs.
+function solids() {
+  return [...terrain, ...targets.filter((target) => !target.hit), ...switches];
+}
+
 const MOVE_SPEED = 220;
 const JUMP_SPEED = 600;
 const GRAVITY = 1500;
@@ -82,12 +97,24 @@ function fire() {
   const pivot = cannonPivot();
   const dirX = Math.cos(aim.angle);
   const dirY = Math.sin(aim.angle);
-  cannonballs.push({
-    x: pivot.x + dirX * 36,
-    y: pivot.y + dirY * 36,
-    vx: dirX * SHOT_SPEED,
-    vy: dirY * SHOT_SPEED,
-  });
+  // Check along the barrel so a shot cannot start on the far side of a block.
+  const ball = { x: pivot.x, y: pivot.y, vx: dirX * SHOT_SPEED, vy: dirY * SHOT_SPEED };
+  for (let d = 4; d <= 36; d += 4) {
+    ball.x = pivot.x + dirX * d;
+    ball.y = pivot.y + dirY * d;
+    if (hitSomething(ball)) return;
+  }
+  cannonballs.push(ball);
+}
+
+// Handles a ball touching a solid object. Returns true if it hit one.
+function hitSomething(ball) {
+  const object = solids().find((solid) => touchesBlock(ball, solid));
+  if (!object) return false;
+  if (targets.includes(object)) object.hit = true;
+  if (switches.includes(object)) object.on = true;
+  addImpact(ball.x, ball.y);
+  return true;
 }
 
 canvas.addEventListener("mousedown", (event) => {
@@ -123,10 +150,7 @@ function moveBall(ball, dt) {
     ball.vy += SHOT_GRAVITY * step;
     ball.x += ball.vx * step;
     ball.y += ball.vy * step;
-    if (terrain.some((block) => touchesBlock(ball, block))) {
-      addImpact(ball.x, ball.y);
-      return true;
-    }
+    if (hitSomething(ball)) return true;
   }
   return ball.x < -20 || ball.x > WIDTH + 20 || ball.y > HEIGHT + 20;
 }
@@ -172,7 +196,7 @@ function updateHero(dt) {
 
   // Move sideways first, then vertically, so each hit has a clear direction.
   hero.x += hero.vx * dt;
-  for (const block of terrain) {
+  for (const block of solids()) {
     if (!overlaps(hero, block)) continue;
     hero.x = hero.vx > 0 ? block.x - hero.w : block.x + block.w;
   }
@@ -181,7 +205,7 @@ function updateHero(dt) {
   hero.vy += GRAVITY * dt;
   hero.y += hero.vy * dt;
   hero.onGround = false;
-  for (const block of terrain) {
+  for (const block of solids()) {
     if (!overlaps(hero, block)) continue;
     if (hero.vy > 0) {
       hero.y = block.y - hero.h;
@@ -263,6 +287,33 @@ function drawTerrain() {
   ctx.fillStyle = "#2b2233";
   ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
   terrain.forEach(drawBlock);
+}
+
+function drawTarget({ x, y, w, h, hit }) {
+  // A knocked-down dummy lies flat and no longer blocks anything.
+  if (hit) {
+    ctx.fillStyle = "#b9a98a";
+    ctx.fillRect(x - 12, y + h - 10, h, 10);
+    return;
+  }
+  ctx.fillStyle = "#e8d3a0";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#d9483b";
+  for (const [radius, color] of [[11, "#d9483b"], [7, "#ffffff"], [3, "#d9483b"]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + 20, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawSwitch({ x, y, w, h, on }) {
+  ctx.fillStyle = "#4a4f60";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = on ? "#3ecf5a" : "#d9483b";
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 11, 7, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawHero({ x, y, w, facing }) {
@@ -411,6 +462,8 @@ function render() {
   drawHill(180, 150, "#8fcf86");
   drawHill(720, 210, "#7cc276");
   drawTerrain();
+  targets.forEach(drawTarget);
+  switches.forEach(drawSwitch);
   drawHero(hero);
   drawCannon();
   drawAimGuide();
