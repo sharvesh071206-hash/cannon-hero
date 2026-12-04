@@ -11,6 +11,7 @@ const GROUND_Y = HEIGHT - 100;
 const LEVELS = [
   {
     name: "Level 1: Training Ground",
+    time: 90,
     shells: 30,
     terrain: [
       { x: 0, y: GROUND_Y, w: WIDTH, h: 100, type: "ground" },
@@ -34,6 +35,7 @@ const LEVELS = [
   },
   {
     name: "Level 2: Bridge and Gate",
+    time: 75,
     // Strict limit: 4 hits are needed, so only 3 shots can be missed.
     shells: 7,
     terrain: [
@@ -74,6 +76,18 @@ let levelIndex = 0;
 let shells = 0;
 let levelComplete = false;
 
+const POINTS = { target: 100, switch: 50, streak: 25, secondLeft: 10 };
+let score = 0;
+let streak = 0;
+let timeLeft = 0;
+let timeBonus = 0;
+
+// Hits in a row earn a growing accuracy bonus.
+function addHit(points) {
+  score += points + streak * POINTS.streak;
+  streak += 1;
+}
+
 function gateIsSolid({ id, type }) {
   const on = switches.some((item) => item.id === id && item.on);
   return type === "bridge" ? on : !on;
@@ -89,7 +103,11 @@ function exitOpen() {
 
 // The level is won by standing in the open exit.
 function checkObjective() {
-  if (exitOpen() && overlaps(hero, level.exit)) levelComplete = true;
+  if (levelComplete || !exitOpen() || !overlaps(hero, level.exit)) return;
+  levelComplete = true;
+  // The faster the level is finished, the bigger the bonus.
+  timeBonus = Math.ceil(timeLeft) * POINTS.secondLeft;
+  score += timeBonus;
 }
 
 // Everything that currently blocks the hero and the cannonballs.
@@ -117,7 +135,7 @@ const GAME_KEYS = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space", "KeyF"];
 window.addEventListener("keydown", (event) => {
   // Enter moves on after a level is completed.
   if (event.code === "Enter" && levelComplete && levelIndex + 1 < LEVELS.length) {
-    loadLevel(levelIndex + 1);
+    loadLevel(levelIndex + 1, score);
     return;
   }
   if (!GAME_KEYS.includes(event.code)) return;
@@ -188,8 +206,15 @@ function fire() {
 function hitSomething(ball) {
   const object = solids().find((solid) => touchesBlock(ball, solid));
   if (!object) return false;
-  if (targets.includes(object)) object.hit = true;
-  if (switches.includes(object)) object.on = true;
+  if (targets.includes(object)) {
+    object.hit = true;
+    addHit(POINTS.target);
+  } else if (switches.includes(object) && !object.on) {
+    object.on = true;
+    addHit(POINTS.switch);
+  } else {
+    streak = 0;
+  }
   addImpact(ball.x, ball.y);
   return true;
 }
@@ -229,7 +254,9 @@ function moveBall(ball, dt) {
     ball.y += ball.vy * step;
     if (hitSomething(ball)) return true;
   }
-  return ball.x < -20 || ball.x > WIDTH + 20 || ball.y > HEIGHT + 20;
+  const gone = ball.x < -20 || ball.x > WIDTH + 20 || ball.y > HEIGHT + 20;
+  if (gone) streak = 0;
+  return gone;
 }
 
 function updateShots(dt) {
@@ -266,7 +293,11 @@ function resetHero() {
 }
 
 // Copies the level data so replaying a level starts fresh.
-function loadLevel(index) {
+// startScore carries the points over from the previous level.
+function loadLevel(index, startScore = 0) {
+  score = startScore;
+  streak = 0;
+  timeBonus = 0;
   levelIndex = index;
   level = LEVELS[index];
   terrain = level.terrain.map((block) => ({ ...block }));
@@ -275,6 +306,7 @@ function loadLevel(index) {
   gates = level.gates || [];
   shells = level.shells;
   levelComplete = false;
+  timeLeft = level.time;
   cannonballs.length = 0;
   impacts.length = 0;
   resetHero();
@@ -322,6 +354,7 @@ function update(dt) {
   if (!levelComplete) {
     updateHero(dt);
     updateAim();
+    timeLeft = Math.max(0, timeLeft - dt);
     checkObjective();
   }
   updateShots(dt);
@@ -576,11 +609,6 @@ function drawLevelInfo() {
   ctx.fillStyle = "#ffd23f";
   ctx.fillText(level.name, WIDTH / 2, 104);
 
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#23314f";
-  ctx.fillText(`Shells: ${shells} / ${level.shells}`, 16, 30);
-  ctx.fillText(`Targets: ${targetsHit()} / ${targets.length}`, 16, 54);
-  ctx.fillText(exitOpen() ? "Reach the exit!" : "Hit all targets", 16, 78);
   drawShellIcons();
 }
 
@@ -592,20 +620,22 @@ function drawShellIcons() {
   ctx.lineWidth = 2;
   for (let i = 0; i < level.shells; i++) {
     ctx.beginPath();
-    ctx.arc(24 + i * 22, 100, 8, 0, Math.PI * 2);
+    ctx.arc(24 + i * 22, 62, 8, 0, Math.PI * 2);
     if (i < shells) ctx.fill();
     ctx.stroke();
   }
   if (shells === 0 && !levelComplete) {
+    ctx.textAlign = "left";
+    ctx.font = "bold 18px 'Trebuchet MS', sans-serif";
     ctx.fillStyle = "#b3261e";
-    ctx.fillText("No shells left!", 16, 132);
+    ctx.fillText("No shells left!", 16, 94);
   }
 }
 
 function drawLevelComplete() {
   if (!levelComplete) return;
   ctx.fillStyle = "rgba(35, 49, 79, 0.85)";
-  ctx.fillRect(WIDTH / 2 - 200, 220, 400, 90);
+  ctx.fillRect(WIDTH / 2 - 200, 220, 400, 120);
   ctx.textAlign = "center";
   ctx.font = "bold 36px 'Trebuchet MS', sans-serif";
   ctx.fillStyle = "#ffd23f";
@@ -614,6 +644,7 @@ function drawLevelComplete() {
   ctx.fillStyle = "#ffffff";
   const next = levelIndex + 1 < LEVELS.length;
   ctx.fillText(next ? "Press Enter for the next level" : "You finished every level!", WIDTH / 2, 298);
+  ctx.fillText(`Time bonus ${timeBonus}     Score ${score}`, WIDTH / 2, 324);
 }
 
 function drawCrosshair() {
@@ -634,15 +665,28 @@ function drawCrosshair() {
   ctx.stroke();
 }
 
-function drawTitle() {
-  ctx.textAlign = "center";
-  ctx.font = "bold 42px 'Trebuchet MS', sans-serif";
-  ctx.lineWidth = 7;
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = "#23314f";
-  ctx.strokeText("CANNON HERO", WIDTH / 2, 60);
-  ctx.fillStyle = "#ffd23f";
-  ctx.fillText("CANNON HERO", WIDTH / 2, 60);
+// Top bar with the game name, level, timer, score, mission and shells.
+function drawHud() {
+  ctx.fillStyle = "rgba(35, 49, 79, 0.9)";
+  ctx.fillRect(0, 0, WIDTH, 44);
+  ctx.textAlign = "left";
+  ctx.font = "bold 18px 'Trebuchet MS', sans-serif";
+
+  const seconds = Math.ceil(timeLeft);
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const mission = exitOpen() ? "Reach the exit!" : `Targets ${targetsHit()} / ${targets.length}`;
+  const items = [
+    ["CANNON HERO", 14, "#ffd23f"],
+    [`Level ${levelIndex + 1} / ${LEVELS.length}`, 190, "#ffffff"],
+    [`Time ${clock}`, 320, seconds <= 10 ? "#ff6b5e" : "#ffffff"],
+    [`Score ${score}`, 450, "#ffffff"],
+    [`Mission: ${mission}`, 590, "#ffffff"],
+    [`Shells ${shells} / ${level.shells}`, 826, "#ffffff"],
+  ];
+  for (const [text, x, color] of items) {
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, 28);
+  }
 }
 
 function render() {
@@ -660,7 +704,7 @@ function render() {
   drawAimGuide();
   drawCannonballs();
   drawImpacts();
-  drawTitle();
+  drawHud();
   drawLevelInfo();
   drawLevelComplete();
   drawCrosshair();

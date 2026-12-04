@@ -18,3 +18,4 @@ Open `index.html` in a web browser.
 - Phase 8: Objective: hit all targets, then reach the marked exit.
 - Phase 9: Level 2 with obstacles and switches that raise a bridge and open a door. Press Enter after Level 1.
 - Phase 10: Level 2 has a strict 7-shell limit with a remaining-shell display.
+- Phase 11: HUD with timer, score, level, mission progress and shells; accuracy and speed bonuses.
