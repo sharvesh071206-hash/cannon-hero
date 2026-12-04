@@ -26,13 +26,14 @@ const START = { x: 90, y: GROUND_Y - 64 };
 const hero = { ...START, w: 32, h: 64, vx: 0, vy: 0, facing: 1, onGround: true };
 
 const keys = new Set();
-const GAME_KEYS = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space"];
+const GAME_KEYS = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space", "KeyF"];
 
 window.addEventListener("keydown", (event) => {
   if (!GAME_KEYS.includes(event.code)) return;
   event.preventDefault();
   keys.add(event.code);
   if (event.code === "Space" && !event.repeat) jump();
+  if (event.code === "KeyF" && !event.repeat) fire();
 });
 window.addEventListener("keyup", (event) => keys.delete(event.code));
 window.addEventListener("blur", () => keys.clear());
@@ -64,6 +65,89 @@ function updateAim() {
   aim.angle = Math.atan2(mouse.y - pivot.y, mouse.x - pivot.x);
   // The hero turns to face the side he is aiming at.
   hero.facing = mouse.x < pivot.x ? -1 : 1;
+}
+
+const SHOT_SPEED = 720;
+const SHOT_GRAVITY = 700;
+const SHOT_RADIUS = 7;
+const FIRE_COOLDOWN = 0.35;
+
+const cannonballs = [];
+const impacts = [];
+let cooldown = 0;
+
+function fire() {
+  if (cooldown > 0) return;
+  cooldown = FIRE_COOLDOWN;
+  const pivot = cannonPivot();
+  const dirX = Math.cos(aim.angle);
+  const dirY = Math.sin(aim.angle);
+  cannonballs.push({
+    x: pivot.x + dirX * 36,
+    y: pivot.y + dirY * 36,
+    vx: dirX * SHOT_SPEED,
+    vy: dirY * SHOT_SPEED,
+  });
+}
+
+canvas.addEventListener("mousedown", (event) => {
+  if (event.button !== 0) return;
+  trackMouse(event);
+  updateAim();
+  fire();
+});
+
+function touchesBlock(ball, block) {
+  // Distance from the ball's centre to the nearest point of the block.
+  const nearX = Math.max(block.x, Math.min(ball.x, block.x + block.w));
+  const nearY = Math.max(block.y, Math.min(ball.y, block.y + block.h));
+  return Math.hypot(ball.x - nearX, ball.y - nearY) < SHOT_RADIUS;
+}
+
+function addImpact(x, y) {
+  const sparks = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = (Math.PI * 2 * i) / 10;
+    const speed = 60 + Math.random() * 90;
+    sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+  }
+  impacts.push({ x, y, age: 0, life: 0.45, sparks });
+}
+
+// Moves one ball in small steps so fast shots cannot skip through thin blocks.
+// Returns true when the ball should be removed.
+function moveBall(ball, dt) {
+  const steps = 4;
+  const step = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    ball.vy += SHOT_GRAVITY * step;
+    ball.x += ball.vx * step;
+    ball.y += ball.vy * step;
+    if (terrain.some((block) => touchesBlock(ball, block))) {
+      addImpact(ball.x, ball.y);
+      return true;
+    }
+  }
+  return ball.x < -20 || ball.x > WIDTH + 20 || ball.y > HEIGHT + 20;
+}
+
+function updateShots(dt) {
+  cooldown = Math.max(0, cooldown - dt);
+
+  for (let i = cannonballs.length - 1; i >= 0; i--) {
+    if (moveBall(cannonballs[i], dt)) cannonballs.splice(i, 1);
+  }
+
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    const impact = impacts[i];
+    impact.age += dt;
+    for (const spark of impact.sparks) {
+      spark.x += spark.vx * dt;
+      spark.y += spark.vy * dt;
+      spark.vy += SHOT_GRAVITY * 0.4 * dt;
+    }
+    if (impact.age >= impact.life) impacts.splice(i, 1);
+  }
 }
 
 function jump() {
@@ -121,6 +205,7 @@ const clouds = [
 function update(dt) {
   updateHero(dt);
   updateAim();
+  updateShots(dt);
   for (const cloud of clouds) {
     cloud.x += cloud.speed * dt;
     if (cloud.x - 80 * cloud.size > WIDTH) {
@@ -266,6 +351,31 @@ function drawAimGuide() {
   ctx.restore();
 }
 
+function drawCannonballs() {
+  ctx.fillStyle = "#1d1f27";
+  for (const { x, y } of cannonballs) {
+    ctx.beginPath();
+    ctx.arc(x, y, SHOT_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawImpacts() {
+  for (const { x, y, age, life, sparks } of impacts) {
+    const t = age / life;
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = "#ffb020";
+    ctx.beginPath();
+    ctx.arc(x, y, 8 + 22 * t, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d9483b";
+    for (const spark of sparks) {
+      ctx.fillRect(spark.x - 3, spark.y - 3, 6, 6);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawCrosshair() {
   if (!mouse.used) return;
   const { x, y } = mouse;
@@ -304,6 +414,8 @@ function render() {
   drawHero(hero);
   drawCannon();
   drawAimGuide();
+  drawCannonballs();
+  drawImpacts();
   drawTitle();
   drawCrosshair();
 }

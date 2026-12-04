@@ -12,3 +12,4 @@ Open `index.html` in a web browser.
 - Phase 2: Hero with a portable cannon in a side-view terrain arena.
 - Phase 3: Move with A/D or the arrow keys and jump with Space.
 - Phase 4: Aim the cannon with the mouse, with a direction guide and crosshair.
+- Phase 5: Fire cannonballs with a left click or the F key, with impact effects.
