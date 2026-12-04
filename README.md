@@ -1,2 +1,11 @@
 # cannon-hero
-Cannon Hero - a 2D game built with HTML, CSS and JavaScript
+
+Cannon Hero - a 2D game built with HTML, CSS and JavaScript.
+
+## How to run
+
+Open `index.html` in a web browser.
+
+## Progress
+
+- Phase 1: Single-screen HTML5 Canvas game screen with game loop and background.
