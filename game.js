@@ -7,24 +7,37 @@ const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const GROUND_Y = HEIGHT - 100;
 
-// Solid pieces of the arena. The spaces between ground blocks are gaps.
-const terrain = [
-  { x: 0, y: GROUND_Y, w: 270, h: 100, type: "ground" },
-  { x: 350, y: GROUND_Y, w: 250, h: 100, type: "ground" },
-  { x: 690, y: GROUND_Y, w: 270, h: 100, type: "ground" },
-  { x: 450, y: GROUND_Y - 50, w: 50, h: 50, type: "crate" },
-  { x: 730, y: GROUND_Y - 110, w: 140, h: 24, type: "ledge" },
+// Level 1 is a safe training ground: no gaps and plenty of shells.
+const LEVELS = [
+  {
+    name: "Level 1: Training Ground",
+    shells: 30,
+    terrain: [
+      { x: 0, y: GROUND_Y, w: WIDTH, h: 100, type: "ground" },
+      { x: 320, y: GROUND_Y - 40, w: 40, h: 40, type: "crate" },
+      { x: 600, y: GROUND_Y - 110, w: 140, h: 24, type: "ledge" },
+    ],
+    // Stationary dummies. They stay solid until a cannonball knocks them down.
+    targets: [
+      { x: 480, y: GROUND_Y - 50 },
+      { x: 657, y: GROUND_Y - 160 },
+      { x: 840, y: GROUND_Y - 50 },
+    ],
+    switches: [],
+    hints: [
+      "Move: A / D or arrow keys     Jump: Space",
+      "Aim: mouse     Fire: left click or F",
+      "Knock down all the target dummies!",
+    ],
+  },
 ];
 
-// Target dummies stay solid until a cannonball knocks them down.
-const targets = [
-  { x: 560, y: GROUND_Y - 50, w: 26, h: 50, hit: false },
-  { x: 787, y: GROUND_Y - 160, w: 26, h: 50, hit: false },
-  { x: 820, y: GROUND_Y - 50, w: 26, h: 50, hit: false },
-];
-
-// Switches stay solid and turn on when a cannonball hits them.
-const switches = [{ x: 915, y: GROUND_Y - 30, w: 24, h: 30, on: false }];
+// The objects of the level being played. loadLevel() fills them in.
+let level = null;
+let terrain = [];
+let targets = [];
+let switches = [];
+let shells = 0;
 
 // Everything that currently blocks the hero and the cannonballs.
 function solids() {
@@ -92,8 +105,9 @@ const impacts = [];
 let cooldown = 0;
 
 function fire() {
-  if (cooldown > 0) return;
+  if (cooldown > 0 || shells <= 0) return;
   cooldown = FIRE_COOLDOWN;
+  shells -= 1;
   const pivot = cannonPivot();
   const dirX = Math.cos(aim.angle);
   const dirY = Math.sin(aim.angle);
@@ -186,6 +200,18 @@ function overlaps(a, b) {
 
 function resetHero() {
   Object.assign(hero, START, { vx: 0, vy: 0, facing: 1, onGround: true });
+}
+
+// Copies the level data so replaying a level starts fresh.
+function loadLevel(index) {
+  level = LEVELS[index];
+  terrain = level.terrain.map((block) => ({ ...block }));
+  targets = level.targets.map((target) => ({ w: 26, h: 50, ...target, hit: false }));
+  switches = level.switches.map((item) => ({ w: 24, h: 30, ...item, on: false }));
+  shells = level.shells;
+  cannonballs.length = 0;
+  impacts.length = 0;
+  resetHero();
 }
 
 function updateHero(dt) {
@@ -427,6 +453,23 @@ function drawImpacts() {
   ctx.globalAlpha = 1;
 }
 
+// Level name, shell count and the short control hints.
+function drawLevelInfo() {
+  ctx.fillStyle = "rgba(35, 49, 79, 0.75)";
+  ctx.fillRect(WIDTH / 2 - 200, 82, 400, 100);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "16px 'Trebuchet MS', sans-serif";
+  level.hints.forEach((hint, i) => ctx.fillText(hint, WIDTH / 2, 126 + i * 22));
+  ctx.font = "bold 18px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#ffd23f";
+  ctx.fillText(level.name, WIDTH / 2, 104);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#23314f";
+  ctx.fillText(`Shells: ${shells}`, 16, 30);
+}
+
 function drawCrosshair() {
   if (!mouse.used) return;
   const { x, y } = mouse;
@@ -470,6 +513,7 @@ function render() {
   drawCannonballs();
   drawImpacts();
   drawTitle();
+  drawLevelInfo();
   drawCrosshair();
 }
 
@@ -485,4 +529,5 @@ function loop(time) {
   requestAnimationFrame(loop);
 }
 
+loadLevel(0);
 requestAnimationFrame(loop);
