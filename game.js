@@ -34,7 +34,8 @@ const LEVELS = [
   },
   {
     name: "Level 2: Bridge and Gate",
-    shells: 30,
+    // Strict limit: 4 hits are needed, so only 3 shots can be missed.
+    shells: 7,
     terrain: [
       { x: 0, y: GROUND_Y, w: 380, h: 100, type: "ground" },
       { x: 620, y: GROUND_Y, w: 340, h: 100, type: "ground" },
@@ -58,7 +59,7 @@ const LEVELS = [
     hints: [
       "The gap is too wide to jump and a door blocks the way.",
       "Shoot the switches to raise the BRIDGE and open the DOOR.",
-      "Hit both dummies, then reach the EXIT!",
+      "Only 7 shells! Hit both dummies, then reach the EXIT!",
     ],
   },
 ];
@@ -577,9 +578,28 @@ function drawLevelInfo() {
 
   ctx.textAlign = "left";
   ctx.fillStyle = "#23314f";
-  ctx.fillText(`Shells: ${shells}`, 16, 30);
+  ctx.fillText(`Shells: ${shells} / ${level.shells}`, 16, 30);
   ctx.fillText(`Targets: ${targetsHit()} / ${targets.length}`, 16, 54);
   ctx.fillText(exitOpen() ? "Reach the exit!" : "Hit all targets", 16, 78);
+  drawShellIcons();
+}
+
+// One icon per shell for limited levels. Used shells are shown as empty rings.
+function drawShellIcons() {
+  if (level.shells > 10) return;
+  ctx.strokeStyle = "#1d1f27";
+  ctx.fillStyle = "#1d1f27";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < level.shells; i++) {
+    ctx.beginPath();
+    ctx.arc(24 + i * 22, 100, 8, 0, Math.PI * 2);
+    if (i < shells) ctx.fill();
+    ctx.stroke();
+  }
+  if (shells === 0 && !levelComplete) {
+    ctx.fillStyle = "#b3261e";
+    ctx.fillText("No shells left!", 16, 132);
+  }
 }
 
 function drawLevelComplete() {

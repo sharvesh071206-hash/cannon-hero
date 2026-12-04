@@ -17,3 +17,4 @@ Open `index.html` in a web browser.
 - Phase 7: Level 1 training stage with safe terrain, target dummies, 30 shells and control hints.
 - Phase 8: Objective: hit all targets, then reach the marked exit.
 - Phase 9: Level 2 with obstacles and switches that raise a bridge and open a door. Press Enter after Level 1.
+- Phase 10: Level 2 has a strict 7-shell limit with a remaining-shell display.
