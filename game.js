@@ -75,6 +75,37 @@ let gates = [];
 let levelIndex = 0;
 let shells = 0;
 let levelComplete = false;
+let lostReason = "";
+let levelStartScore = 0;
+
+function isOver() {
+  return levelComplete || lostReason !== "";
+}
+
+function lose(reason) {
+  lostReason = reason;
+  cannonballs.length = 0;
+}
+
+// Lose when time is up, or when no shells remain to finish the job.
+function checkLose() {
+  if (isOver()) return;
+  if (timeLeft <= 0) {
+    lose("Time ran out!");
+    return;
+  }
+  const unfinished = !exitOpen() || switches.some((item) => !item.on);
+  if (shells === 0 && cannonballs.length === 0 && unfinished) {
+    lose("Out of shells!");
+  }
+}
+
+// Restarts the current level. After winning the game it starts from Level 1.
+function restart() {
+  const wonGame = levelComplete && levelIndex === LEVELS.length - 1;
+  if (wonGame) loadLevel(0);
+  else loadLevel(levelIndex, levelStartScore);
+}
 
 const POINTS = { target: 100, switch: 50, streak: 25, secondLeft: 10 };
 let score = 0;
@@ -103,7 +134,7 @@ function exitOpen() {
 
 // The level is won by standing in the open exit.
 function checkObjective() {
-  if (levelComplete || !exitOpen() || !overlaps(hero, level.exit)) return;
+  if (isOver() || !exitOpen() || !overlaps(hero, level.exit)) return;
   levelComplete = true;
   // The faster the level is finished, the bigger the bonus.
   timeBonus = Math.ceil(timeLeft) * POINTS.secondLeft;
@@ -132,7 +163,18 @@ const hero = { ...START, w: 32, h: 64, vx: 0, vy: 0, facing: 1, onGround: true }
 const keys = new Set();
 const GAME_KEYS = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space", "KeyF"];
 
+document.getElementById("restart").addEventListener("click", (event) => {
+  // Drop focus so Space keeps jumping instead of pressing the button again.
+  event.currentTarget.blur();
+  restart();
+});
+
 window.addEventListener("keydown", (event) => {
+  // R restarts. Ctrl+R and Cmd+R are left to the browser.
+  if (event.code === "KeyR" && !event.repeat && !event.ctrlKey && !event.metaKey) {
+    restart();
+    return;
+  }
   // Enter moves on after a level is completed.
   if (event.code === "Enter" && levelComplete && levelIndex + 1 < LEVELS.length) {
     loadLevel(levelIndex + 1, score);
@@ -186,7 +228,7 @@ const impacts = [];
 let cooldown = 0;
 
 function fire() {
-  if (levelComplete || cooldown > 0 || shells <= 0) return;
+  if (isOver() || cooldown > 0 || shells <= 0) return;
   cooldown = FIRE_COOLDOWN;
   shells -= 1;
   const pivot = cannonPivot();
@@ -296,6 +338,8 @@ function resetHero() {
 // startScore carries the points over from the previous level.
 function loadLevel(index, startScore = 0) {
   score = startScore;
+  levelStartScore = startScore;
+  lostReason = "";
   streak = 0;
   timeBonus = 0;
   levelIndex = index;
@@ -351,13 +395,14 @@ const clouds = [
 ];
 
 function update(dt) {
-  if (!levelComplete) {
+  if (!isOver()) {
     updateHero(dt);
     updateAim();
     timeLeft = Math.max(0, timeLeft - dt);
     checkObjective();
   }
   updateShots(dt);
+  checkLose();
   for (const cloud of clouds) {
     cloud.x += cloud.speed * dt;
     if (cloud.x - 80 * cloud.size > WIDTH) {
@@ -624,7 +669,7 @@ function drawShellIcons() {
     if (i < shells) ctx.fill();
     ctx.stroke();
   }
-  if (shells === 0 && !levelComplete) {
+  if (shells === 0 && !isOver()) {
     ctx.textAlign = "left";
     ctx.font = "bold 18px 'Trebuchet MS', sans-serif";
     ctx.fillStyle = "#b3261e";
@@ -632,19 +677,35 @@ function drawShellIcons() {
   }
 }
 
-function drawLevelComplete() {
-  if (!levelComplete) return;
-  ctx.fillStyle = "rgba(35, 49, 79, 0.85)";
-  ctx.fillRect(WIDTH / 2 - 200, 220, 400, 120);
+// Win, lose and level-complete panel.
+function drawEndScreen() {
+  if (!isOver()) return;
+  const finalLevel = levelIndex === LEVELS.length - 1;
+  let title = "LEVEL COMPLETE!";
+  let color = "#ffd23f";
+  let detail = `Time bonus ${timeBonus}     Score ${score}`;
+  let action = "Enter: next level     R: replay";
+  if (lostReason) {
+    title = "YOU LOSE";
+    color = "#ff6b5e";
+    detail = `${lostReason}     Score ${score}`;
+    action = "Press R or click Restart to try again";
+  } else if (finalLevel) {
+    title = "YOU WIN!";
+    color = "#6ee787";
+    action = "Press R or click Restart to play again";
+  }
+
+  ctx.fillStyle = "rgba(35, 49, 79, 0.92)";
+  ctx.fillRect(WIDTH / 2 - 220, 200, 440, 150);
   ctx.textAlign = "center";
-  ctx.font = "bold 36px 'Trebuchet MS', sans-serif";
-  ctx.fillStyle = "#ffd23f";
-  ctx.fillText("LEVEL COMPLETE!", WIDTH / 2, 270);
+  ctx.font = "bold 40px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = color;
+  ctx.fillText(title, WIDTH / 2, 254);
   ctx.font = "18px 'Trebuchet MS', sans-serif";
   ctx.fillStyle = "#ffffff";
-  const next = levelIndex + 1 < LEVELS.length;
-  ctx.fillText(next ? "Press Enter for the next level" : "You finished every level!", WIDTH / 2, 298);
-  ctx.fillText(`Time bonus ${timeBonus}     Score ${score}`, WIDTH / 2, 324);
+  ctx.fillText(detail, WIDTH / 2, 294);
+  ctx.fillText(action, WIDTH / 2, 328);
 }
 
 function drawCrosshair() {
@@ -706,7 +767,7 @@ function render() {
   drawImpacts();
   drawHud();
   drawLevelInfo();
-  drawLevelComplete();
+  drawEndScreen();
   drawCrosshair();
 }
 

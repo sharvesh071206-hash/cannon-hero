@@ -6,6 +6,15 @@ Cannon Hero - a 2D game built with HTML, CSS and JavaScript.
 
 Open `index.html` in a web browser.
 
+## Controls
+
+- Move: A / D or arrow keys
+- Jump: Space
+- Aim: mouse
+- Fire: left click or F
+- Next level: Enter
+- Restart: R or the Restart button
+
 ## Progress
 
 - Phase 1: Single-screen HTML5 Canvas game screen with game loop and background.
@@ -19,3 +28,4 @@ Open `index.html` in a web browser.
 - Phase 9: Level 2 with obstacles and switches that raise a bridge and open a door. Press Enter after Level 1.
 - Phase 10: Level 2 has a strict 7-shell limit with a remaining-shell display.
 - Phase 11: HUD with timer, score, level, mission progress and shells; accuracy and speed bonuses.
+- Phase 12: Win and lose screens, Restart button and R key.
