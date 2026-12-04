@@ -24,10 +24,12 @@ const LEVELS = [
       { x: 840, y: GROUND_Y - 50 },
     ],
     switches: [],
+    // The exit opens once every target has been hit.
+    exit: { x: 900, y: GROUND_Y - 80, w: 40, h: 80 },
     hints: [
       "Move: A / D or arrow keys     Jump: Space",
       "Aim: mouse     Fire: left click or F",
-      "Knock down all the target dummies!",
+      "Knock down all the dummies, then reach the EXIT!",
     ],
   },
 ];
@@ -38,6 +40,20 @@ let terrain = [];
 let targets = [];
 let switches = [];
 let shells = 0;
+let levelComplete = false;
+
+function targetsHit() {
+  return targets.filter((target) => target.hit).length;
+}
+
+function exitOpen() {
+  return targetsHit() === targets.length;
+}
+
+// The level is won by standing in the open exit.
+function checkObjective() {
+  if (exitOpen() && overlaps(hero, level.exit)) levelComplete = true;
+}
 
 // Everything that currently blocks the hero and the cannonballs.
 function solids() {
@@ -105,7 +121,7 @@ const impacts = [];
 let cooldown = 0;
 
 function fire() {
-  if (cooldown > 0 || shells <= 0) return;
+  if (levelComplete || cooldown > 0 || shells <= 0) return;
   cooldown = FIRE_COOLDOWN;
   shells -= 1;
   const pivot = cannonPivot();
@@ -209,6 +225,7 @@ function loadLevel(index) {
   targets = level.targets.map((target) => ({ w: 26, h: 50, ...target, hit: false }));
   switches = level.switches.map((item) => ({ w: 24, h: 30, ...item, on: false }));
   shells = level.shells;
+  levelComplete = false;
   cannonballs.length = 0;
   impacts.length = 0;
   resetHero();
@@ -253,8 +270,11 @@ const clouds = [
 ];
 
 function update(dt) {
-  updateHero(dt);
-  updateAim();
+  if (!levelComplete) {
+    updateHero(dt);
+    updateAim();
+    checkObjective();
+  }
   updateShots(dt);
   for (const cloud of clouds) {
     cloud.x += cloud.speed * dt;
@@ -340,6 +360,20 @@ function drawSwitch({ x, y, w, h, on }) {
   ctx.beginPath();
   ctx.arc(x + w / 2, y + 11, 7, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// A marked doorway: grey while locked, green once the targets are down.
+function drawExit({ x, y, w, h }) {
+  const open = exitOpen();
+  ctx.fillStyle = "#4a4f60";
+  ctx.fillRect(x - 5, y - 5, w + 10, h + 5);
+  ctx.fillStyle = open ? "#3ecf5a" : "#8d93a3";
+  ctx.fillRect(x, y, w, h);
+  ctx.textAlign = "center";
+  ctx.font = "bold 14px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#23314f";
+  ctx.fillText("EXIT", x + w / 2, y - 12);
+  ctx.fillText(open ? "OPEN" : "LOCKED", x + w / 2, y + h / 2);
 }
 
 function drawHero({ x, y, w, facing }) {
@@ -468,6 +502,18 @@ function drawLevelInfo() {
   ctx.textAlign = "left";
   ctx.fillStyle = "#23314f";
   ctx.fillText(`Shells: ${shells}`, 16, 30);
+  ctx.fillText(`Targets: ${targetsHit()} / ${targets.length}`, 16, 54);
+  ctx.fillText(exitOpen() ? "Reach the exit!" : "Hit all targets", 16, 78);
+}
+
+function drawLevelComplete() {
+  if (!levelComplete) return;
+  ctx.fillStyle = "rgba(35, 49, 79, 0.85)";
+  ctx.fillRect(WIDTH / 2 - 200, 220, 400, 90);
+  ctx.textAlign = "center";
+  ctx.font = "bold 36px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#ffd23f";
+  ctx.fillText("LEVEL COMPLETE!", WIDTH / 2, 278);
 }
 
 function drawCrosshair() {
@@ -507,6 +553,7 @@ function render() {
   drawTerrain();
   targets.forEach(drawTarget);
   switches.forEach(drawSwitch);
+  drawExit(level.exit);
   drawHero(hero);
   drawCannon();
   drawAimGuide();
@@ -514,6 +561,7 @@ function render() {
   drawImpacts();
   drawTitle();
   drawLevelInfo();
+  drawLevelComplete();
   drawCrosshair();
 }
 
