@@ -25,4 +25,6 @@ body {
   width: min(100vw, 100vh * 16 / 9);
   aspect-ratio: 16 / 9;
   background: #7ec8f2;
+  /* The game draws its own crosshair. */
+  cursor: none;
 }

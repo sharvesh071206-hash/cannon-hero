@@ -37,6 +37,35 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => keys.delete(event.code));
 window.addEventListener("blur", () => keys.clear());
 
+// The cannon aims at the mouse. angle is in radians, 0 means straight right.
+const mouse = { x: WIDTH, y: GROUND_Y - 31, used: false };
+const aim = { angle: 0 };
+
+function trackMouse(event) {
+  // Convert from screen pixels to canvas pixels, since CSS scales the canvas.
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((event.clientX - rect.left) / rect.width) * WIDTH;
+  mouse.y = ((event.clientY - rect.top) / rect.height) * HEIGHT;
+  mouse.used = true;
+}
+window.addEventListener("mousemove", trackMouse);
+
+// The point the cannon rotates around.
+function cannonPivot() {
+  return { x: hero.x + hero.w / 2, y: hero.y + 33 };
+}
+
+function updateAim() {
+  const pivot = cannonPivot();
+  if (!mouse.used) {
+    aim.angle = hero.facing > 0 ? 0 : Math.PI;
+    return;
+  }
+  aim.angle = Math.atan2(mouse.y - pivot.y, mouse.x - pivot.x);
+  // The hero turns to face the side he is aiming at.
+  hero.facing = mouse.x < pivot.x ? -1 : 1;
+}
+
 function jump() {
   if (!hero.onGround) return;
   hero.vy = -JUMP_SPEED;
@@ -91,6 +120,7 @@ const clouds = [
 
 function update(dt) {
   updateHero(dt);
+  updateAim();
   for (const cloud of clouds) {
     cloud.x += cloud.speed * dt;
     if (cloud.x - 80 * cloud.size > WIDTH) {
@@ -184,27 +214,74 @@ function drawHero({ x, y, w, facing }) {
   ctx.fillStyle = "#23314f";
   ctx.fillRect(x + 20, y + 13, 3, 4);
 
-  drawCannon(x, y);
   ctx.restore();
 }
 
-// Portable cannon held against the hero's body.
-function drawCannon(x, y) {
+// Portable cannon, rotated to point along the aim angle.
+function drawCannon() {
+  const pivot = cannonPivot();
+  ctx.save();
+  ctx.translate(pivot.x, pivot.y);
+  ctx.rotate(aim.angle);
+  // Flip when aiming left so the cannon is never upside down.
+  if (Math.cos(aim.angle) < 0) ctx.scale(1, -1);
+
   ctx.fillStyle = "#3b4050";
-  ctx.fillRect(x + 10, y + 26, 36, 14);
+  ctx.fillRect(-6, -7, 36, 14);
   ctx.fillStyle = "#23262f";
-  ctx.fillRect(x + 44, y + 24, 8, 18);
+  ctx.fillRect(28, -9, 8, 18);
   ctx.beginPath();
-  ctx.arc(x + 10, y + 33, 8, 0, Math.PI * 2);
+  ctx.arc(-6, 0, 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ffd23f";
-  ctx.fillRect(x + 30, y + 26, 4, 14);
+  ctx.fillRect(14, -7, 4, 14);
 
   // Hand gripping the barrel
   ctx.fillStyle = "#f2c29b";
   ctx.beginPath();
-  ctx.arc(x + 24, y + 40, 5, 0, Math.PI * 2);
+  ctx.arc(8, 7, 5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+}
+
+// Dotted guide from the muzzle, ending in an arrow head.
+function drawAimGuide() {
+  const pivot = cannonPivot();
+  ctx.save();
+  ctx.translate(pivot.x, pivot.y);
+  ctx.rotate(aim.angle);
+
+  ctx.fillStyle = "#23314f";
+  for (let d = 48; d <= 108; d += 12) {
+    ctx.beginPath();
+    ctx.arc(d, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(130, 0);
+  ctx.lineTo(116, -8);
+  ctx.lineTo(116, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCrosshair() {
+  if (!mouse.used) return;
+  const { x, y } = mouse;
+  ctx.strokeStyle = "#d9483b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.moveTo(x - 17, y);
+  ctx.lineTo(x - 5, y);
+  ctx.moveTo(x + 5, y);
+  ctx.lineTo(x + 17, y);
+  ctx.moveTo(x, y - 17);
+  ctx.lineTo(x, y - 5);
+  ctx.moveTo(x, y + 5);
+  ctx.lineTo(x, y + 17);
+  ctx.stroke();
 }
 
 function drawTitle() {
@@ -225,7 +302,10 @@ function render() {
   drawHill(720, 210, "#7cc276");
   drawTerrain();
   drawHero(hero);
+  drawCannon();
+  drawAimGuide();
   drawTitle();
+  drawCrosshair();
 }
 
 let lastTime = 0;
