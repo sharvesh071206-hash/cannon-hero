@@ -16,8 +16,72 @@ const terrain = [
   { x: 730, y: GROUND_Y - 110, w: 140, h: 24, type: "ledge" },
 ];
 
+const MOVE_SPEED = 220;
+const JUMP_SPEED = 600;
+const GRAVITY = 1500;
+
+const START = { x: 90, y: GROUND_Y - 64 };
+
 // x and y mark the top-left corner of the hero's body box.
-const hero = { x: 90, y: GROUND_Y - 64, w: 32, h: 64 };
+const hero = { ...START, w: 32, h: 64, vx: 0, vy: 0, facing: 1, onGround: true };
+
+const keys = new Set();
+const GAME_KEYS = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space"];
+
+window.addEventListener("keydown", (event) => {
+  if (!GAME_KEYS.includes(event.code)) return;
+  event.preventDefault();
+  keys.add(event.code);
+  if (event.code === "Space" && !event.repeat) jump();
+});
+window.addEventListener("keyup", (event) => keys.delete(event.code));
+window.addEventListener("blur", () => keys.clear());
+
+function jump() {
+  if (!hero.onGround) return;
+  hero.vy = -JUMP_SPEED;
+  hero.onGround = false;
+}
+
+function overlaps(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function resetHero() {
+  Object.assign(hero, START, { vx: 0, vy: 0, facing: 1, onGround: true });
+}
+
+function updateHero(dt) {
+  const left = keys.has("KeyA") || keys.has("ArrowLeft");
+  const right = keys.has("KeyD") || keys.has("ArrowRight");
+  hero.vx = (Number(right) - Number(left)) * MOVE_SPEED;
+  if (hero.vx !== 0) hero.facing = Math.sign(hero.vx);
+
+  // Move sideways first, then vertically, so each hit has a clear direction.
+  hero.x += hero.vx * dt;
+  for (const block of terrain) {
+    if (!overlaps(hero, block)) continue;
+    hero.x = hero.vx > 0 ? block.x - hero.w : block.x + block.w;
+  }
+  hero.x = Math.max(0, Math.min(WIDTH - hero.w, hero.x));
+
+  hero.vy += GRAVITY * dt;
+  hero.y += hero.vy * dt;
+  hero.onGround = false;
+  for (const block of terrain) {
+    if (!overlaps(hero, block)) continue;
+    if (hero.vy > 0) {
+      hero.y = block.y - hero.h;
+      hero.onGround = true;
+    } else {
+      hero.y = block.y + block.h;
+    }
+    hero.vy = 0;
+  }
+
+  // Falling into a gap sends the hero back to the start.
+  if (hero.y > HEIGHT) resetHero();
+}
 
 const clouds = [
   { x: 120, y: 90, size: 1.0, speed: 12 },
@@ -26,6 +90,7 @@ const clouds = [
 ];
 
 function update(dt) {
+  updateHero(dt);
   for (const cloud of clouds) {
     cloud.x += cloud.speed * dt;
     if (cloud.x - 80 * cloud.size > WIDTH) {
@@ -85,7 +150,14 @@ function drawTerrain() {
   terrain.forEach(drawBlock);
 }
 
-function drawHero({ x, y }) {
+function drawHero({ x, y, w, facing }) {
+  ctx.save();
+  // Mirror the drawing when the hero faces left.
+  if (facing < 0) {
+    ctx.translate(2 * x + w, 0);
+    ctx.scale(-1, 1);
+  }
+
   // Legs and boots
   ctx.fillStyle = "#2f3b63";
   ctx.fillRect(x + 6, y + 44, 8, 16);
@@ -113,9 +185,10 @@ function drawHero({ x, y }) {
   ctx.fillRect(x + 20, y + 13, 3, 4);
 
   drawCannon(x, y);
+  ctx.restore();
 }
 
-// Portable cannon held against the hero's body, facing right.
+// Portable cannon held against the hero's body.
 function drawCannon(x, y) {
   ctx.fillStyle = "#3b4050";
   ctx.fillRect(x + 10, y + 26, 36, 14);
