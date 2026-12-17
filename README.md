@@ -35,3 +35,4 @@ Open `index.html` in a web browser.
 ## Tips
 
 - Aim carefully on Level 2 to conserve your 7 shells.
+- Hit targets and switches in a row to build an accuracy streak bonus.
