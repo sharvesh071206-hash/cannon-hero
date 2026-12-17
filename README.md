@@ -31,3 +31,7 @@ Open `index.html` in a web browser.
 - Phase 12: Win and lose screens, Restart button and R key.
 
 - Phase 13: Polish level layout and gameplay balance.
+
+## Tips
+
+- Aim carefully on Level 2 to conserve your 7 shells.
