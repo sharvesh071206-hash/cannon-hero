@@ -29,3 +29,5 @@ Open `index.html` in a web browser.
 - Phase 10: Level 2 has a strict 7-shell limit with a remaining-shell display.
 - Phase 11: HUD with timer, score, level, mission progress and shells; accuracy and speed bonuses.
 - Phase 12: Win and lose screens, Restart button and R key.
+
+- Phase 13: Polish level layout and gameplay balance.
